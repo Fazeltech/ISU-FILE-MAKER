@@ -1,0 +1,2037 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>SAP EWM · ISU Mapper</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet">
+<style>
+/* ─────────────────────────────────────────────────
+   RESET
+───────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+
+/* ─────────────────────────────────────────────────
+   TOKENS
+───────────────────────────────────────────────── */
+:root {
+  /* Surface */
+  --canvas:   #faf9f7;
+  --surface:  #ffffff;
+  --surface2: #f5f4f1;
+  --surface3: #eeecea;
+
+  /* Borders */
+  --rule:     #e8e6e1;
+  --rule2:    #d8d5cf;
+
+  /* Text */
+  --ink:      #1a1916;
+  --ink2:     #4a4742;
+  --ink3:     #8a8680;
+  --ink4:     #b8b4ad;
+
+  /* Accent — deep slate-green */
+  --accent:   #1a5c4a;
+  --accent-l: #f0f7f4;
+  --accent-b: #c2ddd6;
+  --accent-m: #2e8c70;
+
+  /* Semantic */
+  --emerald:  #059669;
+  --emerald-l:#ecfdf5;
+  --emerald-b:#a7f3d0;
+  --amber:    #b45309;
+  --amber-l:  #fffbeb;
+  --amber-b:  #fde68a;
+  --rose:     #be123c;
+  --rose-l:   #fff1f2;
+  --rose-b:   #fecdd3;
+  --sky:      #0369a1;
+  --sky-l:    #f0f9ff;
+  --sky-b:    #bae6fd;
+  --violet:   #6d28d9;
+  --violet-l: #f5f3ff;
+  --violet-b: #ddd6fe;
+  --teal:     #0f766e;
+  --teal-l:   #f0fdfa;
+  --teal-b:   #99f6e4;
+
+  /* Type */
+  --serif:  'DM Serif Display', Georgia, serif;
+  --mono:   'DM Mono', 'Fira Code', monospace;
+  --sans:   'DM Sans', system-ui, sans-serif;
+
+  /* Motion */
+  --ease:   cubic-bezier(.16,1,.3,1);
+  --ease-in:cubic-bezier(.4,0,1,1);
+
+  /* Radius */
+  --r:   10px;
+  --rs:   6px;
+  --rx:   3px;
+
+  /* Shadow */
+  --sh0: 0 1px 2px rgba(0,0,0,.04);
+  --sh1: 0 2px 8px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
+  --sh2: 0 8px 32px rgba(0,0,0,.08), 0 2px 8px rgba(0,0,0,.04);
+}
+
+/* ─────────────────────────────────────────────────
+   BASE
+───────────────────────────────────────────────── */
+body {
+  font-family: var(--sans);
+  font-size: 13px;
+  background: var(--canvas);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* ─────────────────────────────────────────────────
+   HEADER
+───────────────────────────────────────────────── */
+#hdr {
+  height: 58px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--rule);
+  display: flex;
+  align-items: center;
+  padding: 0 24px;
+  gap: 0;
+  flex-shrink: 0;
+  z-index: 20;
+}
+
+/* Brand */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 24px;
+  border-right: 1px solid var(--rule);
+  flex-shrink: 0;
+}
+
+.brand-mark {
+  width: 32px; height: 32px;
+  border-radius: var(--rs);
+  background: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.brand-mark svg { width: 16px; height: 16px; }
+
+.brand-text { line-height: 1; }
+.brand-name {
+  font-family: var(--serif);
+  font-size: 15px;
+  color: var(--ink);
+  letter-spacing: -.01em;
+  line-height: 1.1;
+}
+.brand-name em { font-style: italic; color: var(--accent); }
+.brand-sub {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--ink4);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+
+/* Step progress bar */
+#step-bar {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  padding: 0 32px;
+  gap: 0;
+}
+
+.si {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: var(--rs);
+  cursor: pointer;
+  transition: background .15s;
+  user-select: none;
+}
+.si:hover { background: var(--surface2); }
+
+.sn {
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  background: var(--surface2);
+  color: var(--ink4);
+  border: 1.5px solid var(--rule2);
+  flex-shrink: 0;
+  transition: all .2s var(--ease);
+}
+
+.sl {
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink3);
+  white-space: nowrap;
+  transition: color .2s;
+}
+
+.si.active .sn { background: var(--accent); color: #fff; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-b); }
+.si.active .sl { color: var(--accent); font-weight: 600; }
+.si.done  .sn  { background: var(--emerald); color: #fff; border-color: var(--emerald); }
+.si.done  .sl  { color: var(--emerald); }
+
+.sc {
+  flex: 1; max-width: 64px; min-width: 20px;
+  height: 1px;
+  background: var(--rule);
+  position: relative;
+  overflow: hidden;
+}
+.sc::after {
+  content: '';
+  position: absolute;
+  top: 0; left: -100%;
+  width: 100%; height: 100%;
+  background: var(--emerald);
+  transition: left .5s var(--ease);
+}
+.sc.done::after { left: 0; }
+
+/* Header right */
+.hdr-r {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 20px;
+  border-left: 1px solid var(--rule);
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.status-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  background: var(--surface2);
+  border: 1px solid var(--rule);
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--ink3);
+  white-space: nowrap;
+  transition: all .2s;
+}
+.status-pill.live {
+  background: var(--emerald-l);
+  border-color: var(--emerald-b);
+  color: var(--emerald);
+}
+.status-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--ink4);
+  flex-shrink: 0;
+}
+.status-pill.live .status-dot {
+  background: var(--emerald);
+  box-shadow: 0 0 0 2px var(--emerald-b);
+  animation: pulse 2s infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
+
+.icon-btn {
+  width: 30px; height: 30px;
+  border-radius: var(--rs);
+  background: transparent;
+  border: 1px solid var(--rule);
+  color: var(--ink3);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px;
+  transition: all .15s;
+}
+.icon-btn:hover { background: var(--surface2); border-color: var(--rule2); color: var(--ink); }
+
+/* ─────────────────────────────────────────────────
+   BUTTONS
+───────────────────────────────────────────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 14px;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 500;
+  border: 1px solid var(--rule2);
+  border-radius: var(--rs);
+  background: var(--surface);
+  color: var(--ink2);
+  cursor: pointer;
+  letter-spacing: -.01em;
+  transition: all .15s;
+  white-space: nowrap;
+  box-shadow: var(--sh0);
+}
+.btn:hover { background: var(--surface2); border-color: var(--rule2); color: var(--ink); }
+.btn:active { transform: translateY(1px); box-shadow: none; }
+.btn:disabled { opacity: .4; pointer-events: none; }
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  box-shadow: 0 1px 4px rgba(26,92,74,.25);
+}
+.btn-primary:hover { background: var(--accent-m); border-color: var(--accent-m); color: #fff; }
+
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--ink3);
+}
+.btn-ghost:hover { background: var(--surface2); border-color: var(--rule); color: var(--ink); }
+
+.btn-sm { padding: 4px 10px; font-size: 11px; }
+.btn-xs { padding: 3px 8px; font-size: 10px; }
+
+/* ─────────────────────────────────────────────────
+   MAIN
+───────────────────────────────────────────────── */
+#main {
+  flex: 1;
+  overflow-y: auto;
+  padding: 28px 28px 40px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule2) transparent;
+}
+#main::-webkit-scrollbar { width: 5px; }
+#main::-webkit-scrollbar-thumb { background: var(--rule2); border-radius: 3px; }
+
+.tab { display: none; animation: fadeIn .18s var(--ease); }
+.tab.active { display: block; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:none} }
+
+/* ─────────────────────────────────────────────────
+   LAYOUT HELPERS
+───────────────────────────────────────────────── */
+.two   { display: grid; grid-template-columns: 1fr 1fr;     gap: 16px; }
+.three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+
+.stack { display: flex; flex-direction: column; gap: 14px; }
+
+/* ─────────────────────────────────────────────────
+   CARDS
+───────────────────────────────────────────────── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  overflow: hidden;
+  box-shadow: var(--sh0);
+  transition: box-shadow .2s;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--rule);
+}
+.card-title {
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink3);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.card-body { padding: 18px; }
+.card-body-sm { padding: 14px 18px; }
+
+/* ─────────────────────────────────────────────────
+   QUICK-START BANNER
+───────────────────────────────────────────────── */
+.hero {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  padding: 28px 28px 24px;
+  margin-bottom: 20px;
+  position: relative;
+  overflow: hidden;
+}
+.hero::after {
+  content: '';
+  position: absolute;
+  bottom: -40px; right: -40px;
+  width: 200px; height: 200px;
+  border-radius: 50%;
+  border: 40px solid var(--accent-l);
+  pointer-events: none;
+}
+.hero-eyebrow {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.hero-title {
+  font-family: var(--serif);
+  font-size: 26px;
+  color: var(--ink);
+  line-height: 1.15;
+  letter-spacing: -.02em;
+  margin-bottom: 8px;
+}
+.hero-title em { font-style: italic; color: var(--accent); }
+.hero-desc {
+  font-size: 13px;
+  color: var(--ink2);
+  line-height: 1.7;
+  max-width: 560px;
+  margin-bottom: 20px;
+}
+
+.steps-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  background: var(--rule);
+  border-radius: var(--rs);
+  overflow: hidden;
+}
+.step-tile {
+  background: var(--surface);
+  padding: 14px 16px;
+  position: relative;
+}
+.step-tile:first-child { border-radius: var(--rs) 0 0 var(--rs); }
+.step-tile:last-child  { border-radius: 0 var(--rs) var(--rs) 0; }
+.step-num {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--accent);
+  font-weight: 500;
+  margin-bottom: 5px;
+}
+.step-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 3px;
+}
+.step-detail {
+  font-size: 11px;
+  color: var(--ink3);
+  line-height: 1.5;
+}
+
+/* ─────────────────────────────────────────────────
+   DROP ZONE
+───────────────────────────────────────────────── */
+.dz {
+  border: 1.5px dashed var(--rule2);
+  border-radius: var(--r);
+  padding: 28px 24px;
+  text-align: center;
+  cursor: pointer;
+  transition: all .2s var(--ease);
+  background: var(--canvas);
+  position: relative;
+}
+.dz input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.dz:hover, .dz.over {
+  border-color: var(--accent);
+  background: var(--accent-l);
+}
+.dz-icon {
+  width: 40px; height: 40px;
+  margin: 0 auto 12px;
+  background: var(--surface2);
+  border-radius: var(--r);
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--rule);
+  transition: all .2s;
+}
+.dz:hover .dz-icon, .dz.over .dz-icon {
+  background: var(--accent-l);
+  border-color: var(--accent-b);
+}
+.dz-icon svg { width: 18px; height: 18px; color: var(--ink3); transition: color .2s; }
+.dz:hover .dz-icon svg, .dz.over .dz-icon svg { color: var(--accent); }
+.dz-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 4px;
+  letter-spacing: -.01em;
+}
+.dz-hint { font-size: 12px; color: var(--ink3); line-height: 1.6; }
+.dz-hint a { color: var(--accent); text-decoration: none; font-weight: 500; }
+.dz-hint a:hover { text-decoration: underline; }
+
+/* ─────────────────────────────────────────────────
+   KPI ROW
+───────────────────────────────────────────────── */
+.kpi-row {
+  display: grid;
+  gap: 1px;
+  background: var(--rule);
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+.kpi-cell {
+  background: var(--surface);
+  padding: 16px 18px;
+  transition: background .15s;
+}
+.kpi-cell:hover { background: var(--surface2); }
+.kpi-val {
+  font-family: var(--mono);
+  font-size: 28px;
+  font-weight: 400;
+  color: var(--ink);
+  line-height: 1;
+  letter-spacing: -.04em;
+  margin-bottom: 5px;
+}
+.kpi-label {
+  font-size: 11px;
+  color: var(--ink3);
+  font-weight: 500;
+  letter-spacing: .01em;
+}
+.kpi-bar {
+  height: 2px;
+  background: var(--rule);
+  border-radius: 99px;
+  margin-top: 8px;
+  overflow: hidden;
+}
+.kpi-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  transition: width .6s var(--ease);
+}
+
+/* ─────────────────────────────────────────────────
+   POSTYPE BADGE
+───────────────────────────────────────────────── */
+.ptb {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.ptb-1 { background: var(--amber-l);  color: var(--amber);  border-color: var(--amber-b); }
+.ptb-2 { background: var(--sky-l);    color: var(--sky);    border-color: var(--sky-b); }
+.ptb-3 { background: var(--violet-l); color: var(--violet); border-color: var(--violet-b); }
+.ptb-4 { background: var(--teal-l);   color: var(--teal);   border-color: var(--teal-b); }
+.ptb-5 { background: var(--surface2); color: var(--ink3);   border-color: var(--rule2); }
+.ptb-6 { background: var(--rose-l);   color: var(--rose);   border-color: var(--rose-b); }
+
+.pt-dot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; }
+
+/* ─────────────────────────────────────────────────
+   BADGES
+───────────────────────────────────────────────── */
+.badge {
+  display: inline-flex; align-items: center;
+  padding: 2px 7px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 600;
+  font-family: var(--mono);
+  border: 1px solid transparent;
+  letter-spacing: .01em;
+}
+.b-ok  { background: var(--emerald-l); color: var(--emerald); border-color: var(--emerald-b); }
+.b-fix { background: var(--amber-l);   color: var(--amber);   border-color: var(--amber-b); }
+.b-opt { background: var(--surface2);  color: var(--ink3);    border-color: var(--rule2); }
+.b-req { background: var(--rose-l);    color: var(--rose);    border-color: var(--rose-b); }
+
+/* ─────────────────────────────────────────────────
+   TAGS (monospace chips)
+───────────────────────────────────────────────── */
+.tag {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  border: 1px solid;
+}
+/* colour aliases used by JS render */
+.tag-sap, .tag-blue { background:var(--sky-l);     color:var(--sky);     border-color:var(--sky-b); }
+.tag-grn, .tag-green{ background:var(--teal-l);    color:var(--teal);    border-color:var(--teal-b); }
+.tag-amb, .tag-amber{ background:var(--amber-l);   color:var(--amber);   border-color:var(--amber-b); }
+.tag-red            { background:var(--rose-l);    color:var(--rose);    border-color:var(--rose-b); }
+
+/* ─────────────────────────────────────────────────
+   TABLES
+───────────────────────────────────────────────── */
+.tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.tbl th {
+  text-align: left;
+  padding: 8px 14px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ink3);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  border-bottom: 1px solid var(--rule);
+  background: var(--surface2);
+  position: sticky; top: 0; z-index: 2;
+  white-space: nowrap;
+}
+.tbl td {
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: middle;
+  color: var(--ink2);
+}
+.tbl tbody tr:last-child td { border-bottom: none; }
+.tbl tbody tr:hover td { background: var(--surface2); }
+
+/* ─────────────────────────────────────────────────
+   TEMPLATE CARDS
+───────────────────────────────────────────────── */
+.tpl-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; }
+.tpl-card {
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  padding: 18px;
+  background: var(--surface);
+  cursor: pointer;
+  transition: all .2s var(--ease);
+  position: relative;
+  overflow: hidden;
+}
+.tpl-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+}
+.tpl-card:hover { box-shadow: var(--sh1); transform: translateY(-2px); }
+
+.tpl-single::before { background: var(--sky); }
+.tpl-single:hover   { border-color: var(--sky-b); }
+.tpl-single .tn     { color: var(--sky); }
+.tpl-single .tbadge { background: var(--sky-l); color: var(--sky); border-color: var(--sky-b); }
+
+.tpl-two::before    { background: var(--emerald); }
+.tpl-two:hover      { border-color: var(--emerald-b); }
+.tpl-two .tn        { color: var(--emerald); }
+.tpl-two .tbadge    { background: var(--emerald-l); color: var(--emerald); border-color: var(--emerald-b); }
+
+.tpl-multi::before  { background: var(--violet); }
+.tpl-multi:hover    { border-color: var(--violet-b); }
+.tpl-multi .tn      { color: var(--violet); }
+.tpl-multi .tbadge  { background: var(--violet-l); color: var(--violet); border-color: var(--violet-b); }
+
+.tpl-icon {
+  width: 36px; height: 36px;
+  border-radius: 8px;
+  background: var(--surface2);
+  border: 1px solid var(--rule);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+  margin-bottom: 11px;
+}
+.tn { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+.td { font-size: 11px; color: var(--ink3); line-height: 1.55; margin-bottom: 10px; }
+.tbadge {
+  display: inline-flex;
+  padding: 2px 8px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 600;
+  font-family: var(--mono);
+  border: 1px solid;
+}
+
+/* ─────────────────────────────────────────────────
+   FLOW DIAGRAM
+───────────────────────────────────────────────── */
+.flow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 4px 0;
+}
+.fbox {
+  background: var(--surface2);
+  border: 1px solid var(--rule);
+  border-radius: var(--rs);
+  padding: 8px 14px;
+  text-align: center;
+}
+.fbox-label {
+  font-size: 9px;
+  color: var(--ink4);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.fbox-value {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.fbox-sap, .fbox-accent { border-color: var(--accent-b); background: var(--accent-l); }
+.fbox-sap .fbox-label, .fbox-accent .fbox-label { color: var(--accent); }
+.fbox-grn, .fbox-em  { border-color: var(--emerald-b); background: var(--emerald-l); }
+.fbox-grn .fbox-label, .fbox-em .fbox-label { color: var(--emerald); }
+.fbox-grn .fbox-value, .fbox-em .fbox-value { color: var(--emerald); }
+
+.farr { color: var(--ink4); font-size: 14px; }
+
+/* ─────────────────────────────────────────────────
+   PREFLIGHT
+───────────────────────────────────────────────── */
+.pf-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 12px;
+}
+.pf-row:last-child { border-bottom: none; }
+.pf-ico {
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+.pf-ok   { background: var(--emerald-l); color: var(--emerald); }
+.pf-warn { background: var(--rose-l);    color: var(--rose); }
+
+/* ─────────────────────────────────────────────────
+   PREVIEW TABLE
+───────────────────────────────────────────────── */
+.prev-wrap {
+  overflow-x: auto;
+  max-height: 540px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule2) transparent;
+}
+.prev-tbl {
+  border-collapse: collapse;
+  font-family: var(--mono);
+  font-size: 10px;
+  white-space: nowrap;
+  width: max-content;
+}
+.prev-tbl thead tr:nth-child(1) th {
+  position: sticky; top: 0; z-index: 4;
+  padding: 4px 8px;
+  border: 1px solid rgba(0,0,0,.07);
+  font-size: 9px; font-weight: 700;
+  font-family: var(--sans);
+  text-align: center;
+  letter-spacing: .06em;
+}
+.prev-tbl thead tr:nth-child(2) th {
+  position: sticky; top: 22px; z-index: 3;
+  padding: 3px 8px;
+  border: 1px solid rgba(0,0,0,.06);
+  font-size: 8px; font-weight: 700;
+  font-family: var(--sans);
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+.prev-tbl td {
+  padding: 3px 8px;
+  border: 1px solid var(--rule);
+  font-size: 10px;
+  color: var(--ink2);
+}
+.prev-tbl tr.pt-1 td { background: var(--amber-l); }
+.prev-tbl tr.pt-1 td:first-child { border-left: 3px solid var(--amber); }
+.prev-tbl tr.pt-2 td { background: var(--sky-l); }
+.prev-tbl tr.pt-2 td:first-child { border-left: 3px solid var(--sky); }
+.prev-tbl tr.pt-3 td { background: var(--violet-l); }
+.prev-tbl tr.pt-3 td:first-child { border-left: 3px solid var(--violet); }
+.prev-tbl tr.pt-4 td { background: var(--teal-l); }
+.prev-tbl tr.pt-4 td:first-child { border-left: 3px solid var(--teal); }
+.prev-tbl tr.pt-5 td { background: var(--surface2); }
+.prev-tbl tr.pt-5 td:first-child { border-left: 3px solid var(--ink4); }
+.prev-tbl tr.pt-6 td { background: var(--rose-l); }
+.prev-tbl tr.pt-6 td:first-child { border-left: 3px solid var(--rose); }
+.prev-tbl tr.grp-sep td { border-top: 2px solid var(--accent); }
+
+/* ─────────────────────────────────────────────────
+   EXPORT BOXES
+───────────────────────────────────────────────── */
+.exp-box {
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  padding: 22px;
+  background: var(--surface);
+  text-align: center;
+  cursor: pointer;
+  transition: all .2s var(--ease);
+}
+.exp-box:hover { box-shadow: var(--sh1); transform: translateY(-2px); }
+.exp-grn { border-color: var(--emerald-b); }
+.exp-grn:hover { background: var(--emerald-l); }
+.exp-sap { border-color: var(--sky-b); }
+.exp-sap:hover { background: var(--sky-l); }
+
+/* ─────────────────────────────────────────────────
+   NOTIFY BANNERS
+───────────────────────────────────────────────── */
+.notify {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: var(--rs);
+  font-size: 12px;
+  border: 1px solid;
+  line-height: 1.6;
+  margin-bottom: 12px;
+}
+.n-sap, .n-blue { background: var(--sky-l);    border-color: var(--sky-b);      color: var(--sky); }
+.n-grn          { background: var(--teal-l);   border-color: var(--teal-b);     color: var(--teal); }
+.n-amb          { background: var(--amber-l);  border-color: var(--amber-b);    color: var(--amber); }
+.n-red          { background: var(--rose-l);   border-color: var(--rose-b);     color: var(--rose); }
+
+/* ─────────────────────────────────────────────────
+   INLINE HELPERS
+───────────────────────────────────────────────── */
+.filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.section-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink3);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+.divider {
+  height: 1px;
+  background: var(--rule);
+  margin: 16px 0;
+}
+.muted { color: var(--ink3); font-size: 11px; }
+
+/* ─────────────────────────────────────────────────
+   TOAST
+───────────────────────────────────────────────── */
+#toast-wrap {
+  position: fixed;
+  bottom: 24px; right: 24px;
+  display: flex; flex-direction: column;
+  gap: 8px;
+  z-index: 9999;
+  pointer-events: none;
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--ink);
+  border-radius: var(--rs);
+  padding: 10px 14px;
+  box-shadow: var(--sh2);
+  font-size: 12px;
+  min-width: 240px;
+  max-width: 360px;
+  animation: toastIn .22s var(--ease);
+}
+@keyframes toastIn { from{opacity:0;transform:translateY(8px) scale(.96)} to{opacity:1;transform:none} }
+.toast-msg { color: #f5f4f1; flex: 1; }
+.t-ico {
+  width: 20px; height: 20px;
+  border-radius: 4px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+.t-ok   .t-ico { background: rgba(5,150,105,.2); color: #34d399; }
+.t-err  .t-ico { background: rgba(190,18,60,.2);  color: #fb7185; }
+.t-info .t-ico { background: rgba(3,105,161,.2);  color: #38bdf8; }
+.t-warn .t-ico { background: rgba(180,83,9,.2);   color: #fbbf24; }
+
+/* ─────────────────────────────────────────────────
+   PASS/MAP ROWS
+───────────────────────────────────────────────── */
+.pass-section { border: 1px solid var(--rule); border-radius: var(--rs); overflow: hidden; margin-bottom: 10px; }
+.pass-hdr { padding: 8px 14px; border-bottom: 1px solid var(--rule); display: flex; align-items: center; gap: 8px; background: var(--surface2); }
+.pass-title { font-size: 11px; font-weight: 600; color: var(--ink3); letter-spacing: .04em; text-transform: uppercase; }
+.map-row { display: flex; align-items: center; gap: 8px; padding: 7px 14px; border-bottom: 1px solid var(--rule); font-size: 12px; }
+.map-row:last-child { border-bottom: none; }
+.map-row:hover { background: var(--surface2); }
+.map-src { font-family: var(--mono); font-size: 11px; color: var(--ink2); min-width: 150px; flex-shrink: 0; }
+.map-arr { color: var(--ink4); }
+.map-dst { font-family: var(--mono); font-size: 11px; color: var(--accent); min-width: 140px; flex-shrink: 0; }
+.map-note { font-size: 10px; color: var(--ink4); font-style: italic; }
+
+/* ─────────────────────────────────────────────────
+   EMPTY STATE
+───────────────────────────────────────────────── */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 24px;
+  text-align: center;
+}
+.empty-icon {
+  width: 52px; height: 52px;
+  background: var(--surface2);
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px;
+  margin-bottom: 16px;
+}
+.empty-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 6px;
+  letter-spacing: -.01em;
+}
+.empty-desc { font-size: 12px; color: var(--ink3); line-height: 1.7; }
+
+/* ─────────────────────────────────────────────────
+   INLINE CHIPS for column tag display
+───────────────────────────────────────────────── */
+.chip-group { display: flex; flex-wrap: wrap; gap: 4px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ══════════════════════ HEADER ══════════════════════ -->
+<div id="hdr">
+  <div class="brand">
+    <div class="brand-mark">
+      <!-- warehouse/box SVG icon -->
+      <svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M8 1.5L14.5 5v6L8 14.5 1.5 11V5L8 1.5z" stroke="rgba(255,255,255,.5)" stroke-width="1"/>
+        <path d="M8 1.5L14.5 5M8 1.5L1.5 5M8 1.5V8M14.5 5V11L8 14.5M1.5 5V11L8 14.5M14.5 5L8 8M1.5 5L8 8M8 8V14.5" stroke="white" stroke-width="1" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="brand-text">
+      <div class="brand-name">SAP EWM · <em>ISU</em> Mapper</div>
+      <div class="brand-sub">POSTYPE Transformation Engine</div>
+    </div>
+  </div>
+
+  <div id="step-bar">
+    <div class="si active" id="si-1" onclick="switchTab('overview',null)">
+      <div class="sn" id="sn-1">1</div>
+      <span class="sl">Overview</span>
+    </div>
+    <div class="sc" id="sc-1"></div>
+    <div class="si" id="si-2" onclick="switchTab('data',null)">
+      <div class="sn" id="sn-2">2</div>
+      <span class="sl">Source Data</span>
+    </div>
+    <div class="sc" id="sc-2"></div>
+    <div class="si" id="si-3" onclick="switchTab('preview',null)">
+      <div class="sn" id="sn-3">3</div>
+      <span class="sl">Preview</span>
+    </div>
+    <div class="sc" id="sc-3"></div>
+    <div class="si" id="si-4" onclick="switchTab('export',null)">
+      <div class="sn" id="sn-4">4</div>
+      <span class="sl">Export</span>
+    </div>
+  </div>
+
+  <div class="hdr-r">
+    <div class="status-pill" id="hdr-status-pill">
+      <div class="status-dot"></div>
+      <span id="hdr-status">No data loaded</span>
+    </div>
+    <button class="icon-btn" onclick="clearAll()" title="Clear all data">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 3.5h10M5 3.5V2.5a.5.5 0 01.5-.5h3a.5.5 0 01.5.5v1M11 3.5l-.667 7.5a.5.5 0 01-.499.5H4.166a.5.5 0 01-.499-.5L3 3.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button class="btn btn-primary btn-sm" onclick="doExport()" id="btn-export" title="Ctrl+E">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 1v7M3 5.5L6 8l3-2.5M2 10h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Download CSV
+    </button>
+  </div>
+</div>
+
+<!-- ══════════════════════ MAIN ══════════════════════ -->
+<div id="main">
+
+  <!-- ── TAB 1: OVERVIEW ── -->
+  <div id="tab-overview" class="tab active">
+
+    <!-- Hero banner -->
+    <div class="hero">
+      <div class="hero-eyebrow">Dynamic POSTYPE Transformation Engine</div>
+      <div class="hero-title">SAP EWM · <em>ISU Mapper</em></div>
+      <div class="hero-desc">Upload your source file (.xlsx or .csv) and the engine auto-derives POSTYPE, HUIDENT hierarchy, and expands to the full 64-column SAP ISU Template structure ready for <code style="font-family:var(--mono);font-size:12px;background:var(--surface2);padding:1px 5px;border-radius:3px;border:1px solid var(--rule)">/SCWM/ISLST</code> upload.</div>
+      <div class="steps-row">
+        <div class="step-tile">
+          <div class="step-num">01 —</div>
+          <div class="step-label">Upload Source</div>
+          <div class="step-detail">Drop .xlsx or .csv — columns matched dynamically by name</div>
+        </div>
+        <div class="step-tile">
+          <div class="step-num">02 —</div>
+          <div class="step-label">Auto POSTYPE</div>
+          <div class="step-detail">PT1/PT2/PT4/PT6 detected from HU hierarchy &amp; MATNR/SERNR</div>
+        </div>
+        <div class="step-tile">
+          <div class="step-num">03 —</div>
+          <div class="step-label">Preview Output</div>
+          <div class="step-detail">Colour-coded rows by POSTYPE — verify before download</div>
+        </div>
+        <div class="step-tile">
+          <div class="step-num">04 —</div>
+          <div class="step-label">Download CSV</div>
+          <div class="step-detail">SAP-ready 64-column ISU 1.16 for /SCWM/ISLST</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="two" style="align-items:start">
+      <!-- LEFT column -->
+      <div class="stack">
+
+        <!-- Upload card -->
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Source File</span>
+            <span id="ov-src-badge" class="muted"></span>
+          </div>
+          <div class="card-body">
+            <div class="dz" id="dz-main"
+              ondragover="dzOver(event,'dz-main')"
+              ondragleave="dzLeave('dz-main')"
+              ondrop="dzDrop(event,'dz-main')"
+              onclick="document.getElementById('fi-main').click()">
+              <input type="file" id="fi-main" accept=".csv,.tsv,.xlsx,.xls" style="display:none" onchange="handleFile(this.files[0])">
+              <div class="dz-icon">
+                <svg viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M9 12V3M6 6L9 3l3 3M3 13.5V15a.5.5 0 00.5.5h11a.5.5 0 00.5-.5v-1.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <div class="dz-title" id="dz-main-t">Drop .xlsx or .csv here</div>
+              <div class="dz-hint">or <a href="#" onclick="event.stopPropagation()">browse files</a> — columns matched automatically by name</div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap">
+              <button class="btn btn-sm" onclick="loadPreloaded()">Load sample data</button>
+              <button class="btn btn-sm" id="btn-go-preview" onclick="switchTab('preview',null)" disabled>View preview →</button>
+              <span class="muted" id="ov-info"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Templates -->
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Source Templates</span>
+            <span class="muted">Click to download</span>
+          </div>
+          <div class="card-body">
+            <div class="tpl-grid">
+              <div class="tpl-card tpl-single" onclick="downloadTemplate('flat')">
+                <div class="tpl-icon">📄</div>
+                <div class="tn">Flat</div>
+                <div class="td">Single HU → Material. PAR &amp; TOPHUIDENT auto-derived.</div>
+                <span class="tbadge">PT1 + PT4 + PT6</span>
+              </div>
+              <div class="tpl-card tpl-two" onclick="downloadTemplate('nested')">
+                <div class="tpl-icon">📋</div>
+                <div class="tn">Nested</div>
+                <div class="td">PAL → Inner HU → Material. Hierarchy from HUIDENT order.</div>
+                <span class="tbadge">PT1+PT2+PT4+PT6</span>
+              </div>
+              <div class="tpl-card tpl-multi" onclick="downloadTemplate('deep')">
+                <div class="tpl-icon">📑</div>
+                <div class="tn">Deep</div>
+                <div class="td">PAL→CASE→CARTON→BOX chain. Each parent auto-detected.</div>
+                <span class="tbadge">PT1+PT2×N+PT4+PT6</span>
+              </div>
+            </div>
+            <div style="margin-top:14px;padding:12px 14px;background:var(--surface2);border-radius:var(--rs);font-size:11px;color:var(--ink3);line-height:1.8;border:1px solid var(--rule)">
+              <strong style="color:var(--ink2)">Auto-derivation rules:</strong>
+              Leave <code style="font-family:var(--mono)">PARHUIDENT</code> and <code style="font-family:var(--mono)">TOPHUIDENT</code> blank — the engine fills them from row order.
+              <span class="tag tag-sap" style="margin:0 2px">HUIDENT=TOP=PAR</span> → PT1 &nbsp;·&nbsp;
+              <span class="tag tag-amber" style="margin:0 2px">MATNR</span> → PT4 &nbsp;·&nbsp;
+              <span class="tag tag-red" style="margin:0 2px">SERNR</span> → PT6 (pipe-separate: <code style="font-family:var(--mono)">SN01|SN02</code>)
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- RIGHT column -->
+      <div class="stack">
+
+        <!-- Summary KPIs -->
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Transformation Summary</span>
+          </div>
+          <div class="card-body-sm">
+            <!-- Top 3 big KPIs -->
+            <div class="kpi-row" style="grid-template-columns:repeat(3,1fr);margin-bottom:14px">
+              <div class="kpi-cell">
+                <div class="kpi-val" id="kv-grp">0</div>
+                <div class="kpi-label">HU Groups</div>
+              </div>
+              <div class="kpi-cell">
+                <div class="kpi-val" id="kv-src">0</div>
+                <div class="kpi-label">Source Rows</div>
+              </div>
+              <div class="kpi-cell">
+                <div class="kpi-val" id="kv-out" style="color:var(--accent)">0</div>
+                <div class="kpi-label">Output Rows</div>
+              </div>
+            </div>
+
+            <!-- POSTYPE breakdown with progress bars -->
+            <div class="section-label">Output by POSTYPE</div>
+            <div class="kpi-row" style="grid-template-columns:repeat(2,1fr)">
+              <div class="kpi-cell">
+                <div style="display:flex;align-items:baseline;gap:4px">
+                  <div class="kpi-val" style="font-size:20px" id="kv-pt1">0</div>
+                  <span class="muted">rows</span>
+                </div>
+                <div class="kpi-label"><span class="ptb ptb-1">PT1</span> Top HU</div>
+                <div class="kpi-bar"><div class="kpi-bar-fill" id="pg-pt1" style="background:var(--amber);width:0%"></div></div>
+              </div>
+              <div class="kpi-cell">
+                <div style="display:flex;align-items:baseline;gap:4px">
+                  <div class="kpi-val" style="font-size:20px" id="kv-pt2">0</div>
+                  <span class="muted">rows</span>
+                </div>
+                <div class="kpi-label"><span class="ptb ptb-2">PT2</span> Inner HU</div>
+                <div class="kpi-bar"><div class="kpi-bar-fill" id="pg-pt2" style="background:var(--sky);width:0%"></div></div>
+              </div>
+              <div class="kpi-cell">
+                <div style="display:flex;align-items:baseline;gap:4px">
+                  <div class="kpi-val" style="font-size:20px" id="kv-pt4">0</div>
+                  <span class="muted">rows</span>
+                </div>
+                <div class="kpi-label"><span class="ptb ptb-4">PT4</span> Material</div>
+                <div class="kpi-bar"><div class="kpi-bar-fill" id="pg-pt4" style="background:var(--teal);width:0%"></div></div>
+              </div>
+              <div class="kpi-cell">
+                <div style="display:flex;align-items:baseline;gap:4px">
+                  <div class="kpi-val" style="font-size:20px" id="kv-pt6">0</div>
+                  <span class="muted">rows</span>
+                </div>
+                <div class="kpi-label"><span class="ptb ptb-6">PT6</span> Serial</div>
+                <div class="kpi-bar"><div class="kpi-bar-fill" id="pg-pt6" style="background:var(--rose);width:0%"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Column mapping status -->
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Column Mapping</span>
+            <span id="map-status-badge" class="muted"></span>
+          </div>
+          <div style="max-height:160px;overflow-y:auto">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th>Source</th>
+                  <th>ISU Column</th>
+                  <th>Status</th>
+                  <th>Scope</th>
+                </tr>
+              </thead>
+              <tbody id="map-status-body">
+                <tr><td colspan="4" style="text-align:center;padding:20px;color:var(--ink4)">Load a file to see column mapping</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Flow diagram -->
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Transformation Flow</span>
+          </div>
+          <div class="card-body-sm">
+            <div class="flow">
+              <div class="fbox fbox-accent">
+                <div class="fbox-label">Source</div>
+                <div class="fbox-value">XLSX/CSV</div>
+              </div>
+              <span class="farr">→</span>
+              <div class="fbox">
+                <div class="fbox-label">Group by</div>
+                <div class="fbox-value">TOPHUIDENT</div>
+              </div>
+              <span class="farr">→</span>
+              <div class="fbox">
+                <div class="fbox-label">Detect</div>
+                <div class="fbox-value">POSTYPE</div>
+              </div>
+              <span class="farr">→</span>
+              <div class="fbox">
+                <div class="fbox-label">3-Pass Map</div>
+                <div class="fbox-value">Dynamic</div>
+              </div>
+              <span class="farr">→</span>
+              <div class="fbox fbox-em">
+                <div class="fbox-label">ISU 1.16</div>
+                <div class="fbox-value">64 cols</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TAB 2: SOURCE DATA ── -->
+  <div id="tab-data" class="tab"></div>
+
+  <!-- ── TAB 3: PREVIEW ── -->
+  <div id="tab-preview" class="tab"></div>
+
+  <!-- ── TAB 4: EXPORT ── -->
+  <div id="tab-export" class="tab"></div>
+
+</div><!-- /main -->
+</div><!-- /app -->
+
+<div id="toast-wrap"></div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════
+   ISU COLUMN SCHEMA — 64 columns, Template 1.16
+═══════════════════════════════════════════════════════════ */
+const ISU_COLS = [
+  'POSTYPE','MATNR','OWNER','OWNER_ROLE','BATCH','CAT',
+  'STOCK_DOCCAT','STOCK_DOCNO','STOCK_ITMNO','STOCK_USAGE',
+  'ENTITELED','ENTITLED_ROLE','COO','QUAN','UNIT',
+  'HUTYP','LGPLA','GR_DATE','GR_TIME','VFDAT',
+  'PMAT','EXTNO','HUIDENT','PARHUIDENT','TOPHUIDENT',
+  'ROW','REFROW',
+  'G_WEIGHT','N_WEIGHT','UNIT_GW','T_WEIGHT','UNIT_TW',
+  'G_VOLUME','N_VOLUME','UNIT_GV','T_VOLUME','UNIT_TV',
+  'G_CAPA','N_CAPA','T_CAPA',
+  'LENGTH','WIDTH','HEIGHT','UNIT_LWH',
+  'MAX_WEIGHT','TOLW','TARE_VAR','MAX_VOLUME','TOLV',
+  'CLOSED_PACKAGE','MAX_CAPA','MAX_LENGTH','MAX_WIDTH','MAX_HEIGHT','UNIT_MAX_LWH',
+  'SERNR','CWQUAN','CWUNIT','CWEXACT','LOGPOS','UII',
+  'AMOUNT_LC','DUMMY_ISU','ZEUGN'
+];
+
+const UNIQUE_ISU_MAP = (() => {
+  const count = {};
+  ISU_COLS.forEach(h => { count[h] = (count[h]||0)+1; });
+  const map = {};
+  ISU_COLS.forEach((h,i) => { if (count[h]===1) map[h]=i; });
+  return map;
+})();
+
+const HU_COLS_IDX  = new Set(['HUTYP','LGPLA','GR_DATE','PMAT','EXTNO','HUIDENT','PARHUIDENT','TOPHUIDENT','LOGPOS','ROW'].map(k=>UNIQUE_ISU_MAP[k]).filter(v=>v!==undefined));
+const MAT_COLS_IDX = new Set(['MATNR','OWNER','OWNER_ROLE','BATCH','CAT','QUAN','UNIT','COO','VFDAT','STOCK_DOCCAT','STOCK_DOCNO','STOCK_ITMNO','STOCK_USAGE','ENTITELED','ENTITLED_ROLE','LGPLA','GR_DATE','GR_TIME','HUIDENT','PARHUIDENT','TOPHUIDENT','ROW','G_WEIGHT','N_WEIGHT','UNIT_GW','T_WEIGHT','UNIT_TW','G_VOLUME','N_VOLUME','UNIT_GV','T_VOLUME','UNIT_TV','G_CAPA','N_CAPA','T_CAPA','LENGTH','WIDTH','HEIGHT','UNIT_LWH','MAX_WEIGHT','TOLW','TARE_VAR','MAX_VOLUME','TOLV','CLOSED_PACKAGE','MAX_CAPA','MAX_LENGTH','MAX_WIDTH','MAX_HEIGHT','UNIT_MAX_LWH','AMOUNT_LC','DUMMY_ISU','ZEUGN'].map(k=>UNIQUE_ISU_MAP[k]).filter(v=>v!==undefined));
+const SER_COLS_IDX = new Set(['SERNR','UII','LGPLA','GR_DATE','ROW','REFROW','N_WEIGHT','T_WEIGHT','UNIT_GW','UNIT_TW','LOGPOS'].map(k=>UNIQUE_ISU_MAP[k]).filter(v=>v!==undefined));
+const PT_ALLOWED   = {1:HU_COLS_IDX,2:HU_COLS_IDX,3:HU_COLS_IDX,4:MAT_COLS_IDX,5:MAT_COLS_IDX,6:SER_COLS_IDX};
+
+/* POSTYPE config — colours aligned with CSS tokens */
+const PT = {
+  1:{label:'Highest-Level HU',short:'PT1',color:'#b45309',bg:'#fffbeb',dot:'#d97706'},
+  2:{label:'HU',              short:'PT2',color:'#0369a1',bg:'#f0f9ff',dot:'#0284c7'},
+  3:{label:'Aux. Pkg. Mat.',  short:'PT3',color:'#6d28d9',bg:'#f5f3ff',dot:'#7c3aed'},
+  4:{label:'Material',        short:'PT4',color:'#0f766e',bg:'#f0fdfa',dot:'#0d9488'},
+  5:{label:'Add. UoM',        short:'PT5',color:'#64748b',bg:'#f8fafc',dot:'#94a3b8'},
+  6:{label:'Serial Number',   short:'PT6',color:'#be123c',bg:'#fff1f2',dot:'#e11d48'},
+};
+
+const SRC_PT_SCOPE = {
+  PMAT2:'PT2 (auto-expand)',NO_OF_CASES:'PT2 (auto-expand)',HUIDENT2:'PT2 (auto-expand)',
+  LGPLA:'All',GR_DATE:'All',GR_TIME:'PT4',
+  PMAT:'PT1/2',EXTNO:'PT1/2',HUIDENT:'PT1/2/4',PARHUIDENT:'PT1/2',TOPHUIDENT:'PT1/2',HUTYP:'PT1/2',
+  MATNR:'PT4',OWNER:'PT4',OWNER_ROLE:'PT4',BATCH:'PT4',CAT:'PT4',QUAN:'PT4',UNIT:'PT4',
+  COO:'PT4',VFDAT:'PT4',STOCK_DOCCAT:'PT4',STOCK_DOCNO:'PT4',STOCK_ITMNO:'PT4',STOCK_USAGE:'PT4',
+  ENTITELED:'PT4',ENTITLED_ROLE:'PT4',
+  SERNR:'PT6',UII:'PT6',
+  G_WEIGHT:'PT4/6',N_WEIGHT:'PT4/6',UNIT_GW:'PT4/6',T_WEIGHT:'PT4/6',UNIT_TW:'PT4/6',
+  G_VOLUME:'PT4',N_VOLUME:'PT4',UNIT_GV:'PT4',G_CAPA:'PT4',N_CAPA:'PT4',
+  LENGTH:'PT4',WIDTH:'PT4',HEIGHT:'PT4',UNIT_LWH:'PT4',
+};
+
+/* ═══════════════════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════════════════ */
+let sourceData    = [];
+let sourceHeaders = [];
+let topGroups     = {};
+let _cachedOut    = null;
+let dataPage      = 0;
+const PAGE        = 100;
+
+const PRELOADED = `LGPLA,PMAT,EXTNO,HUIDENT,PARHUIDENT,TOPHUIDENT,MATNR,BATCH,QUAN,UNIT,CAT,GR_DATE,GR_TIME,VFDAT,SERNR,UII,OWNER,OWNER_ROLE,ENTITELED,ENTITLED_ROLE,PMAT2,HUIDENT2,NO_OF_CASES
+01-005-4,ZPALLET,X,567,,,123,B899-0,1,CAR,F2,20260901,190100,20290101,AYITJKK0001,,DU00,BP,DU00,BP,,,
+01-005-4,CASE,X,123,,,,,,,,,,,,,,,,,,,,
+01-005-4,CARTON,X,12567,,,,,,,,,,,,,,,,,,,,
+01-005-4,BOX,X,121,,,,,,,,,,,,,,,,,,,,`;
+
+/* ═══════════════════════════════════════════════════════════
+   SUB-HU EXPANSION
+═══════════════════════════════════════════════════════════ */
+function expandSubHUs(rows) {
+  const expanded = [];
+  rows.forEach(row => {
+    expanded.push(row);
+    const pmat2   = sv(row,'PMAT2');
+    const nCasesS = sv(row,'NO_OF_CASES');
+    const hui2    = sv(row,'HUIDENT2') || 'AUTO';
+    if (!pmat2 || !nCasesS) return;
+    const count = parseInt(nCasesS,10);
+    if (isNaN(count)||count<=0) return;
+    for (let i=0;i<count;i++) {
+      expanded.push({LGPLA:sv(row,'LGPLA'),PMAT:pmat2,EXTNO:sv(row,'EXTNO'),HUIDENT:hui2,MATNR:'',PARHUIDENT:'',TOPHUIDENT:'',_synthetic:true});
+    }
+  });
+  return expanded;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   FILE HANDLING
+═══════════════════════════════════════════════════════════ */
+function handleFile(file) {
+  if (!file) return;
+  const ext = file.name.split('.').pop().toLowerCase();
+  if (ext==='xlsx'||ext==='xls') {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        const wb = XLSX.read(ev.target.result,{type:'array'});
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        ingestCSV(XLSX.utils.sheet_to_csv(ws), file.name);
+      } catch(e) { showToast('Failed to read Excel: '+e.message,'err'); }
+    };
+    reader.readAsArrayBuffer(file);
+  } else {
+    const reader = new FileReader();
+    reader.onload = ev => ingestCSV(ev.target.result, file.name);
+    reader.readAsText(file);
+  }
+}
+
+function ingestCSV(text, name) {
+  const rows = parseCSV(text);
+  if (!rows.length) { showToast('No data rows found','err'); return; }
+  const expanded = expandSubHUs(rows);
+  sourceData = deriveHUHierarchy(expanded);
+  topGroups  = groupByTop(sourceData);
+  _cachedOut = null;
+  _autoValuesSeen.clear();
+  _huidentSeen.clear();
+  renderOverviewStats();
+  renderMapStatus();
+  const outLen = buildOutput().length;
+  const realRows  = sourceData.filter(r=>!r._synthetic).length;
+  const synthRows = sourceData.length - realRows;
+  // Update upload zone
+  document.getElementById('dz-main-t').textContent = '✓ ' + realRows + ' rows loaded from ' + name;
+  document.getElementById('ov-info').textContent = '→ ' + outLen + ' output rows';
+  document.getElementById('ov-src-badge').textContent =
+    realRows + ' rows' + (synthRows>0?' (+'+synthRows+' expanded)':'') + ' · ' + sourceHeaders.length + ' cols';
+  // Update status pill
+  const pill = document.getElementById('hdr-status-pill');
+  pill.classList.add('live');
+  document.getElementById('hdr-status').textContent = realRows + ' rows → ' + outLen + ' ISU rows';
+  // Enable preview button
+  const prevBtn = document.getElementById('btn-go-preview');
+  if (prevBtn) prevBtn.disabled = false;
+  showToast('Loaded ' + realRows + ' rows · ' + outLen + ' output rows', 'ok');
+  markStep(2,'done');
+  markStep(3, outLen>0 ? 'done' : '');
+  updatePills();
+}
+
+function loadPreloaded() {
+  ingestCSV(PRELOADED, 'Sample_Template.csv');
+}
+
+function clearAll() {
+  sourceData=[]; sourceHeaders=[]; topGroups={}; _cachedOut=null; dataPage=0;
+  _autoValuesSeen.clear(); _huidentSeen.clear();
+  renderOverviewStats(); renderMapStatus();
+  document.getElementById('dz-main-t').textContent = 'Drop .xlsx or .csv here';
+  document.getElementById('ov-info').textContent = '';
+  document.getElementById('ov-src-badge').textContent = '';
+  const pill = document.getElementById('hdr-status-pill');
+  pill.classList.remove('live');
+  document.getElementById('hdr-status').textContent = 'No data loaded';
+  const prevBtn = document.getElementById('btn-go-preview');
+  if (prevBtn) prevBtn.disabled = true;
+  updatePills();
+  showToast('Data cleared','info');
+  [2,3,4].forEach(n=>markStep(n,''));
+}
+
+/* ─── CSV parser ─── */
+function parseCSV(text) {
+  const lines = text.trim().split('\n').filter(l=>l.trim());
+  if (lines.length<2) return [];
+  const delim = lines[0].includes('\t') ? '\t' : ',';
+  const rawH  = lines[0].split(delim).map(h=>h.trim().replace(/^"|"$/g,''));
+  const count={},seen={};
+  rawH.forEach(h=>{count[h]=(count[h]||0)+1;});
+  sourceHeaders = rawH.map(h=>{
+    if (count[h]>1){const i=seen[h]||0;seen[h]=i+1;return h+'['+i+']';}
+    return h;
+  });
+  return lines.slice(1).map(line=>{
+    const vals=splitCSVLine(line,delim);
+    const row={};
+    sourceHeaders.forEach((k,i)=>{row[k]=(vals[i]||'').trim();});
+    return row;
+  });
+}
+function splitCSVLine(line,delim) {
+  const result=[];let cur='';let inQ=false;
+  for(let i=0;i<line.length;i++){
+    const ch=line[i];
+    if(ch==='"'){inQ=!inQ;}
+    else if(ch===delim&&!inQ){result.push(cur.trim());cur='';}
+    else{cur+=ch;}
+  }
+  result.push(cur.trim());
+  return result;
+}
+function sv(row,key){return String(row[key]||'').trim();}
+
+function groupByTop(rows) {
+  const g={};
+  rows.forEach(row=>{
+    const key=sv(row,'TOPHUIDENT')||sv(row,'HUIDENT')||'__UNK__';
+    if(!g[key])g[key]=[];
+    g[key].push(row);
+  });
+  return g;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   HU HIERARCHY AUTO-DERIVATION
+═══════════════════════════════════════════════════════════ */
+function deriveHUHierarchy(rows) {
+  const out = rows.map(r=>Object.assign({},r));
+  let chainTop='',chainPrev='',chainTopPMAT='';
+  const seenPMAT=new Set();
+  out.forEach(row=>{
+    if (row.HUIDENT) row.HUIDENT=resolveHUIDENT(String(row.HUIDENT));
+    const hui=sv(row,'HUIDENT');
+    if (!hui) return;
+    const hasPar=!!sv(row,'PARHUIDENT'),hasTop=!!sv(row,'TOPHUIDENT');
+    if (hasPar&&hasTop){chainTop=sv(row,'TOPHUIDENT');chainPrev=hui;chainTopPMAT=sv(row,'PMAT');seenPMAT.clear();seenPMAT.add(sv(row,'PMAT'));return;}
+    const pmat=sv(row,'PMAT'),mat=sv(row,'MATNR');
+    const explicitSelf=hasPar&&sv(row,'PARHUIDENT')===hui;
+    const pmatRepeats=pmat&&seenPMAT.has(pmat);
+    const isNewPalletGroup=chainTopPMAT&&pmat===chainTopPMAT&&!!mat;
+    const isNewTopGroup=!chainPrev||explicitSelf||isNewPalletGroup;
+    if(isNewTopGroup){chainTop=hui;chainPrev=hui;chainTopPMAT=pmat;row.PARHUIDENT=hui;row.TOPHUIDENT=hui;seenPMAT.clear();seenPMAT.add(pmat);}
+    else if(pmatRepeats){row.PARHUIDENT=chainTop;row.TOPHUIDENT=chainTop;chainPrev=hui;seenPMAT.clear();seenPMAT.add(pmat);}
+    else{row.PARHUIDENT=chainPrev;row.TOPHUIDENT=chainTop;chainPrev=hui;seenPMAT.add(pmat);}
+    if(!sourceHeaders.includes('PARHUIDENT'))sourceHeaders.push('PARHUIDENT');
+    if(!sourceHeaders.includes('TOPHUIDENT'))sourceHeaders.push('TOPHUIDENT');
+  });
+  return out;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   POSTYPE DETECTION
+═══════════════════════════════════════════════════════════ */
+function isTopHURow(row){const hui=sv(row,'HUIDENT'),top=sv(row,'TOPHUIDENT'),pmat=sv(row,'PMAT');return !!(hui&&top&&hui===top&&pmat);}
+function getRowPTs(row){
+  const pts=[],hui=sv(row,'HUIDENT'),mat=sv(row,'MATNR'),pmat=sv(row,'PMAT'),ser=sv(row,'SERNR')||sv(row,'UII');
+  if(isTopHURow(row))pts.push(1);
+  else if(hui&&pmat&&!mat)pts.push(2);
+  if(mat)pts.push(4);
+  if(mat&&ser)pts.push(6);
+  return pts.length?pts:[4];
+}
+function detectPT(row){return getRowPTs(row)[0];}
+
+/* ═══════════════════════════════════════════════════════════
+   TOPO SORT
+═══════════════════════════════════════════════════════════ */
+function topoSortHUs(rows,topKey){
+  if(!rows.length)return rows;
+  const byParent={};
+  rows.forEach(r=>{const p=sv(r,'PARHUIDENT');if(!byParent[p])byParent[p]=[];byParent[p].push(r);});
+  const result=[],q=[topKey],seen=new Set();
+  while(q.length){const p=q.shift();(byParent[p]||[]).forEach(r=>{const h=sv(r,'HUIDENT');if(!seen.has(h)){seen.add(h);result.push(r);q.push(h);}});}
+  rows.forEach(r=>{if(!result.includes(r))result.push(r);});
+  return result;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   3-PASS ROW BUILDER
+═══════════════════════════════════════════════════════════ */
+function buildISURow(postype,srcRow,overrides){
+  const out=new Array(ISU_COLS.length).fill('');
+  const ptIdx=UNIQUE_ISU_MAP['POSTYPE'];
+  if(ptIdx!==undefined)out[ptIdx]=String(postype);
+  Object.entries(overrides).forEach(([k,v])=>{const idx=UNIQUE_ISU_MAP[k];if(idx!==undefined&&String(v)!=='')out[idx]=String(v);});
+  const allowed=PT_ALLOWED[postype]||new Set();
+  sourceHeaders.forEach(srcKey=>{
+    const val=(srcRow[srcKey]||'').toString().trim();
+    if(!val)return;
+    let destIdx=UNIQUE_ISU_MAP[srcKey];
+    if(destIdx===undefined){const base=srcKey.replace(/\[\d+\]$/,'');destIdx=UNIQUE_ISU_MAP[base];}
+    if(destIdx!==undefined&&allowed.has(destIdx)&&out[destIdx]==='')out[destIdx]=val;
+  });
+  if(ptIdx!==undefined)out[ptIdx]=String(postype);
+  return out;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   AUTO-VALUE GENERATORS
+═══════════════════════════════════════════════════════════ */
+const _autoValuesSeen=new Set();
+function genAutoValue(){
+  const A='ABCDEFGHIJKLMNOPQRSTUVWXYZ',AN='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  const buf=new Uint8Array(12);let c,n=0;
+  do{crypto.getRandomValues(buf);let s=A[buf[0]%26]+A[buf[1]%26];for(let i=2;i<12;i++)s+=AN[buf[i]%36];c=s;n++;if(n>1000)break;}while(_autoValuesSeen.has(c));
+  _autoValuesSeen.add(c);return c;
+}
+function resolveAutoValue(val){const u=val.trim().toUpperCase();if(u==='AUTO'||u.replace(/0/g,'O')==='AUTO')return genAutoValue();return val;}
+
+const _huidentSeen=new Set();
+function _genNumericBuf(buf,start,len,noLeadZ){let s='';for(let i=start;i<start+len;i++)s+=(i===start&&noLeadZ)?String((buf[i]%9)+1):String(buf[i]%10);return s;}
+function genHUAuto(){const buf=new Uint8Array(20);let c,n=0;do{crypto.getRandomValues(buf);c=_genNumericBuf(buf,0,20,true);n++;if(n>1000)break;}while(_huidentSeen.has(c));_huidentSeen.add(c);return c;}
+function genHUSSCC(){const buf=new Uint8Array(17);let c,n=0;do{crypto.getRandomValues(buf);const b17=_genNumericBuf(buf,0,17,false);let tot=0;for(let i=0;i<17;i++)tot+=parseInt(b17[i])*((16-i)%2===0?3:1);c=b17+String((10-(tot%10))%10);n++;if(n>1000)break;}while(_huidentSeen.has(c));_huidentSeen.add(c);return c;}
+function genHUJT00(){const buf=new Uint8Array(14);let c,n=0;do{crypto.getRandomValues(buf);c=_genNumericBuf(buf,0,8,true)+'21'+_genNumericBuf(buf,8,6,false);n++;if(n>1000)break;}while(_huidentSeen.has(c));_huidentSeen.add(c);return c;}
+function resolveHUIDENT(val){const u=val.trim().toUpperCase(),nm=u.replace(/0/g,'O');if(u==='AUTO'||nm==='AUTO')return genHUAuto();if(u==='SSCC'||nm==='SSCC')return genHUSSCC();if(u==='JT00')return genHUJT00();return val;}
+
+/* ═══════════════════════════════════════════════════════════
+   EMIT MATERIAL ROWS (PT4 + PT6)
+═══════════════════════════════════════════════════════════ */
+function emitMaterialRows(srcRow,topKey,result,rc,lastPT2Row,groupDates){
+  rc.n++;
+  const pt4Num=rc.n;
+  const out4=buildISURow(4,srcRow,{ROW:pt4Num});
+  if(lastPT2Row)['HUIDENT','PARHUIDENT','TOPHUIDENT'].forEach(k=>{const i=UNIQUE_ISU_MAP[k];if(i!==undefined)out4[i]=sv(lastPT2Row,k);});
+  Object.entries(groupDates).forEach(([k,v])=>{const i=UNIQUE_ISU_MAP[k];if(i!==undefined&&v)out4[i]=v;});
+  const oI=UNIQUE_ISU_MAP['OWNER'],orI=UNIQUE_ISU_MAP['OWNER_ROLE'],eI=UNIQUE_ISU_MAP['ENTITELED'],erI=UNIQUE_ISU_MAP['ENTITLED_ROLE'];
+  if(oI!==undefined&&!out4[oI]&&eI!==undefined&&out4[eI])out4[oI]=out4[eI];
+  if(orI!==undefined&&!out4[orI]&&erI!==undefined&&out4[erI])out4[orI]=out4[erI];
+  ['SERNR','UII'].forEach(k=>{const i=UNIQUE_ISU_MAP[k];if(i!==undefined)out4[i]='';});
+  out4._pt=4;out4._grp=topKey;out4._sep=false;
+  result.push(out4);
+
+  const sernrRaw=sv(srcRow,'SERNR'),uiiRaw=sv(srcRow,'UII');
+  const serials=sernrRaw?sernrRaw.split('|').map(s=>s.trim()):[];
+  const uiis=uiiRaw?uiiRaw.split('|').map(s=>s.trim()):[];
+  if(!serials.some(s=>s)&&!uiis.some(s=>s))return;
+  const quan=parseInt(sv(srcRow,'QUAN'),10);
+  const pt6Count=(!isNaN(quan)&&quan>0)?quan:Math.max(serials.filter(Boolean).length,uiis.filter(Boolean).length,0);
+  const sBcast=serials.length===1&&serials[0].toUpperCase()==='AUTO';
+  const uBcast=uiis.length===1&&uiis[0].toUpperCase()==='AUTO';
+  for(let si=0;si<pt6Count;si++){
+    rc.n++;
+    const snSrc=Object.assign({},srcRow,{SERNR:sBcast?genAutoValue():resolveAutoValue(serials[si]||''),UII:uBcast?genAutoValue():resolveAutoValue(uiis[si]||''),MATNR:'',BATCH:'',QUAN:'',UNIT:'',CAT:'',OWNER:'',OWNER_ROLE:'',ENTITELED:'',ENTITLED_ROLE:''});
+    const out6=buildISURow(6,snSrc,{ROW:rc.n,REFROW:pt4Num});
+    ['HUIDENT','PARHUIDENT','TOPHUIDENT'].forEach(k=>{const i=UNIQUE_ISU_MAP[k];if(i!==undefined)out6[i]='';});
+    Object.entries(groupDates).forEach(([k,v])=>{const i=UNIQUE_ISU_MAP[k];if(i!==undefined&&v)out6[i]=v;});
+    out6._pt=6;out6._grp=topKey;out6._sep=false;
+    result.push(out6);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   INNER GROUP DETECTION
+═══════════════════════════════════════════════════════════ */
+function detectInnerGroups(innerHURows){
+  if(!innerHURows.length)return[];
+  const groups=[],seenPMAT=new Set();let current=[];
+  innerHURows.forEach(row=>{
+    const pmat=sv(row,'PMAT');
+    if(pmat&&seenPMAT.has(pmat)){if(current.length)groups.push(current);current=[row];seenPMAT.clear();seenPMAT.add(pmat);}
+    else{current.push(row);if(pmat)seenPMAT.add(pmat);}
+  });
+  if(current.length)groups.push(current);
+  return groups;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   MAIN TRANSFORMATION ENGINE
+═══════════════════════════════════════════════════════════ */
+function buildOutput(){
+  if(_cachedOut)return _cachedOut;
+  const result=[],rc={n:0};
+  const gKeys=Object.keys(topGroups).sort((a,b)=>{const na=parseFloat(a),nb=parseFloat(b);return(!isNaN(na)&&!isNaN(nb))?na-nb:a.localeCompare(b);});
+  gKeys.forEach((topKey,gi)=>{
+    const rows=topGroups[topKey],isSep=gi>0;
+    const pt1Rows=rows.filter(r=>isTopHURow(r));
+    const innerHURows=rows.filter(r=>!isTopHURow(r)&&!sv(r,'MATNR')&&sv(r,'PMAT'));
+    const matSrcs=rows.filter(r=>sv(r,'MATNR'));
+    const gd={GR_DATE:'',GR_TIME:'',VFDAT:''};
+    rows.forEach(r=>{if(!gd.GR_DATE&&sv(r,'GR_DATE'))gd.GR_DATE=sv(r,'GR_DATE');if(!gd.GR_TIME&&sv(r,'GR_TIME'))gd.GR_TIME=sv(r,'GR_TIME');if(!gd.VFDAT&&sv(r,'VFDAT'))gd.VFDAT=sv(r,'VFDAT');});
+    const innerGroups=detectInnerGroups(innerHURows),hasSub=innerGroups.length>0;
+    pt1Rows.forEach((srcRow,ri)=>{
+      rc.n++;
+      const out1=buildISURow(1,srcRow,{ROW:rc.n});
+      ['MATNR','BATCH','QUAN','UNIT','CAT','OWNER','OWNER_ROLE','ENTITELED','ENTITLED_ROLE','COO','SERNR','UII','STOCK_DOCCAT','STOCK_DOCNO','STOCK_ITMNO','STOCK_USAGE'].forEach(k=>{const i=UNIQUE_ISU_MAP[k];if(i!==undefined)out1[i]='';});
+      Object.entries(gd).forEach(([k,v])=>{const i=UNIQUE_ISU_MAP[k];if(i!==undefined&&v)out1[i]=v;});
+      out1._pt=1;out1._grp=topKey;out1._sep=(isSep&&ri===0);
+      result.push(out1);
+    });
+    if(hasSub){
+      innerGroups.forEach(sg=>{
+        const lastHU=sg[sg.length-1];
+        sg.forEach(srcRow=>{rc.n++;const o=buildISURow(2,srcRow,{ROW:rc.n});Object.entries(gd).forEach(([k,v])=>{const i=UNIQUE_ISU_MAP[k];if(i!==undefined&&v)o[i]=v;});o._pt=2;o._grp=topKey;o._sep=false;result.push(o);});
+        matSrcs.forEach(srcRow=>emitMaterialRows(srcRow,topKey,result,rc,lastHU,gd));
+      });
+    } else {
+      const sorted=topoSortHUs(innerHURows,topKey);let last2=null;
+      sorted.forEach(srcRow=>{rc.n++;const o=buildISURow(2,srcRow,{ROW:rc.n});Object.entries(gd).forEach(([k,v])=>{const i=UNIQUE_ISU_MAP[k];if(i!==undefined&&v)o[i]=v;});o._pt=2;o._grp=topKey;o._sep=false;result.push(o);last2=srcRow;});
+      matSrcs.forEach(srcRow=>emitMaterialRows(srcRow,topKey,result,rc,last2,gd));
+    }
+  });
+  _cachedOut=result;
+  return result;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   UI RENDERERS
+═══════════════════════════════════════════════════════════ */
+function renderOverviewStats(){
+  const out=buildOutput();
+  const nGrp=Object.keys(topGroups).length,nSrc=sourceData.length,nOut=out.length;
+  const cnt={1:0,2:0,3:0,4:0,5:0,6:0};
+  out.forEach(r=>{cnt[r._pt]=(cnt[r._pt]||0)+1;});
+  const mc=sourceHeaders.filter(h=>{const b=h.replace(/\[\d+\]$/,'');return UNIQUE_ISU_MAP[h]!==undefined||UNIQUE_ISU_MAP[b]!==undefined;}).length;
+  T('kv-grp',nGrp);T('kv-src',nSrc);T('kv-out',nOut);
+  T('kv-pt1',cnt[1]);T('kv-pt2',cnt[2]);T('kv-pt4',cnt[4]);T('kv-pt6',cnt[6]);
+  W('pg-pt1',nOut?pct(cnt[1],nOut):'0%');W('pg-pt2',nOut?pct(cnt[2],nOut):'0%');
+  W('pg-pt4',nOut?pct(cnt[4],nOut):'0%');W('pg-pt6',nOut?pct(cnt[6],nOut):'0%');
+}
+
+function renderMapStatus(){
+  const tbody=document.getElementById('map-status-body'),badge=document.getElementById('map-status-badge');
+  if(!sourceHeaders.length){tbody.innerHTML='<tr><td colspan="4" style="text-align:center;padding:20px;color:var(--ink4)">Load a file to see column mapping</td></tr>';badge.textContent='';return;}
+  let mapped=0;
+  const rows=sourceHeaders.map(h=>{
+    const base=h.replace(/\[\d+\]$/,'');
+    const destIdx=UNIQUE_ISU_MAP[h]!==undefined?UNIQUE_ISU_MAP[h]:UNIQUE_ISU_MAP[base];
+    const destCol=destIdx!==undefined?ISU_COLS[destIdx]:null;
+    const isMatch=destCol!==null,isDup=h!==base;
+    if(isMatch)mapped++;
+    const scope=SRC_PT_SCOPE[base]||SRC_PT_SCOPE[h]||'—';
+    const statusHtml=isMatch?`<span class="badge b-ok">✓ Mapped${isDup?' (dedup)':''}</span>`:`<span class="badge b-opt">Not in ISU</span>`;
+    return `<tr>
+      <td><span class="tag tag-sap">${h}</span></td>
+      <td>${isMatch?`<span class="tag tag-grn">${destCol}</span>`:'<span style="color:var(--ink4)">—</span>'}</td>
+      <td>${statusHtml}</td>
+      <td class="muted">${scope}</td>
+    </tr>`;
+  }).join('');
+  tbody.innerHTML=rows;
+  badge.textContent=mapped+' / '+sourceHeaders.length+' mapped';
+}
+
+function updatePills(){T('pill-src',sourceData.length);T('pill-out',buildOutput().length);}
+
+/* ═══ SOURCE DATA TAB ═══ */
+function renderData(){
+  const tab=document.getElementById('tab-data');
+  if(!sourceData.length){
+    tab.innerHTML=`<div class="card"><div class="empty-state">
+      <div class="empty-icon">📂</div>
+      <div class="empty-title">No source file loaded</div>
+      <div class="empty-desc">Upload a .xlsx or .csv file, or <a href="#" onclick="loadPreloaded();return false" style="color:var(--accent);font-weight:500">load the sample data</a> to see source rows here.</div>
+    </div></div>`;
+    return;
+  }
+
+  /* Column group colours */
+  const GC={
+    LGPLA:'#f0f9ff',GR_DATE:'#f0f9ff',GR_TIME:'#f0f9ff',
+    PMAT:'#fffbeb',EXTNO:'#fffbeb',HUIDENT:'#fffbeb',PARHUIDENT:'#fffbeb',TOPHUIDENT:'#fffbeb',HUTYP:'#fffbeb',
+    MATNR:'#f0fdfa',BATCH:'#f0fdfa',QUAN:'#f0fdfa',UNIT:'#f0fdfa',CAT:'#f0fdfa',OWNER:'#f0fdfa',OWNER_ROLE:'#f0fdfa',ENTITELED:'#f0fdfa',ENTITLED_ROLE:'#f0fdfa',COO:'#f0fdfa',VFDAT:'#f0fdfa',STOCK_DOCCAT:'#f0fdfa',STOCK_DOCNO:'#f0fdfa',STOCK_ITMNO:'#f0fdfa',STOCK_USAGE:'#f0fdfa',
+    SERNR:'#fff1f2',UII:'#fff1f2',
+  };
+  const GF={'#f0f9ff':'#0369a1','#fffbeb':'#b45309','#f0fdfa':'#0f766e','#fff1f2':'#be123c'};
+
+  const realData=sourceData.filter(r=>!r._synthetic);
+  const synthCount=sourceData.length-realData.length;
+  const totalPages=Math.ceil(realData.length/PAGE);
+  if(dataPage>=totalPages)dataPage=0;
+  const start=dataPage*PAGE,pRows=realData.slice(start,start+PAGE);
+
+  /* group header spans */
+  const grpSpans=[];let lastGrp='',span=0;
+  sourceHeaders.forEach((h,i)=>{const base=h.replace(/\[\d+\]$/,''),bg=GC[base]||'#faf9f7';if(i===0){lastGrp=bg;span=1;}else if(bg===lastGrp){span++;}else{grpSpans.push({bg:lastGrp,span});lastGrp=bg;span=1;}});
+  grpSpans.push({bg:lastGrp,span});
+
+  const grpLabel=bg=>bg==='#f0f9ff'?'Core':bg==='#fffbeb'?'HU Fields':bg==='#f0fdfa'?'Material':bg==='#fff1f2'?'Serial':'Other';
+
+  const grpHdr='<tr><td style="background:var(--surface2);border:1px solid var(--rule)"></td>'+
+    grpSpans.map(s=>`<th colspan="${s.span}" style="background:${s.bg};color:${GF[s.bg]||'var(--ink3)'};text-align:center;font-size:9px;font-weight:700;padding:4px 8px;border:1px solid rgba(0,0,0,.06);letter-spacing:.07em;text-transform:uppercase">${grpLabel(s.bg)}</th>`).join('')+'</tr>';
+
+  const colHdr='<tr><td style="background:var(--surface2);color:var(--ink4);font-size:9px;padding:4px 8px;border:1px solid var(--rule);text-align:center;font-weight:600">#</td>'+
+    sourceHeaders.map(h=>{const base=h.replace(/\[\d+\]$/,''),bg=GC[base]||'#faf9f7',fc=GF[bg]||'var(--ink3)';const isMapped=UNIQUE_ISU_MAP[h]!==undefined||UNIQUE_ISU_MAP[base]!==undefined;return `<th style="background:${bg};color:${fc};font-size:9px;font-weight:600;padding:4px 8px;border:1px solid rgba(0,0,0,.05);white-space:nowrap">${h}${!isMapped?' <span style="opacity:.4">○</span>':''}</th>`;}).join('')+'</tr>';
+
+  const tbody=pRows.map((row,ri)=>{
+    const pts=getRowPTs(row),ptNum=pts[0],pt=PT[ptNum]||{};
+    const cells=sourceHeaders.map(h=>{const base=h.replace(/\[\d+\]$/,''),bg=GC[base]||'#fafaf9',fc=GF[bg]||'var(--ink2)',val=row[h]||'';return `<td style="background:${bg};color:${fc};font-family:var(--mono);font-size:10px;padding:3px 8px;border:1px solid rgba(0,0,0,.04);white-space:nowrap">${val}</td>`;}).join('');
+    const badgeHtml=pts.map(p=>`<span class="ptb ptb-${p}" style="font-size:9px">${PT[p]?.short||'PT'+p}</span>`).join(' ');
+    return `<tr><td style="background:${pt.bg||'#fafaf9'};padding:3px 8px;border:1px solid var(--rule);white-space:nowrap;vertical-align:middle">${badgeHtml}</td>${cells}</tr>`;
+  }).join('');
+
+  const pag=totalPages>1?`<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 16px;border-top:1px solid var(--rule);background:var(--surface2)">
+    <button class="btn btn-sm btn-ghost" onclick="dataPage=Math.max(0,dataPage-1);renderData()" ${dataPage===0?'disabled':''}>← Previous</button>
+    <span class="muted">Page ${dataPage+1} of ${totalPages} · rows ${start+1}–${Math.min(start+PAGE,realData.length)} of ${realData.length}</span>
+    <button class="btn btn-sm btn-ghost" onclick="dataPage=Math.min(${totalPages-1},dataPage+1);renderData()" ${dataPage>=totalPages-1?'disabled':''}>Next →</button>
+  </div>`:'';
+
+  const synthBadge=synthCount>0?`<span class="badge b-ok">+${synthCount} auto-expanded</span>`:'';
+
+  tab.innerHTML=`
+    <div class="filter-bar">
+      <span style="font-size:12px;font-weight:500;color:var(--ink2)">${realData.length} source rows &nbsp;·&nbsp; ${Object.keys(topGroups).length} HU groups &nbsp;·&nbsp; ${sourceHeaders.length} columns &nbsp;${synthBadge}</span>
+      <div style="margin-left:auto;display:flex;gap:8px">
+        <button class="btn btn-sm" onclick="document.getElementById('fi-rpl').click()">↑ Replace file
+          <input type="file" id="fi-rpl" accept=".csv,.tsv,.xlsx,.xls" style="display:none" onchange="handleFile(this.files[0])">
+        </button>
+        <button class="btn btn-sm" onclick="downloadTemplate('nested')">↓ Template</button>
+      </div>
+    </div>
+    <div class="card" style="overflow:hidden">
+      <div style="overflow-x:auto;max-height:560px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--rule2) transparent">
+        <table style="border-collapse:collapse;font-size:10px;white-space:nowrap">
+          <thead>${grpHdr}${colHdr}</thead>
+          <tbody>${tbody}</tbody>
+        </table>
+      </div>${pag}
+    </div>`;
+}
+
+/* ═══ PREVIEW TAB ═══ */
+function renderPreview(){
+  const tab=document.getElementById('tab-preview'),out=buildOutput();
+  if(!out.length){
+    tab.innerHTML=`<div class="card"><div class="empty-state">
+      <div class="empty-icon">👁</div>
+      <div class="empty-title">Nothing to preview yet</div>
+      <div class="empty-desc">Upload a source file first, or <a href="#" onclick="loadPreloaded();return false" style="color:var(--accent);font-weight:500">load the sample data</a>.</div>
+    </div></div>`;
+    return;
+  }
+
+  /* Column group definitions */
+  const GRP={POSTYPE:'Position',MATNR:'Material',OWNER:'Material',OWNER_ROLE:'Material',BATCH:'Material',CAT:'Material',STOCK_DOCCAT:'Material',STOCK_DOCNO:'Material',STOCK_ITMNO:'Material',STOCK_USAGE:'Material',ENTITELED:'Material',ENTITLED_ROLE:'Material',COO:'Material',QUAN:'Material',UNIT:'Material',HUTYP:'HU',LGPLA:'HU',GR_DATE:'HU',GR_TIME:'HU',VFDAT:'HU',PMAT:'HU',EXTNO:'HU',HUIDENT:'HU',PARHUIDENT:'HU',TOPHUIDENT:'HU',ROW:'Position',REFROW:'Position',G_WEIGHT:'Weight',N_WEIGHT:'Weight',UNIT_GW:'Weight',T_WEIGHT:'Weight',UNIT_TW:'Weight',G_VOLUME:'Volume',N_VOLUME:'Volume',UNIT_GV:'Volume',T_VOLUME:'Volume',UNIT_TV:'Volume',G_CAPA:'Capacity',N_CAPA:'Capacity',T_CAPA:'Capacity',LENGTH:'Dimensions',WIDTH:'Dimensions',HEIGHT:'Dimensions',UNIT_LWH:'Dimensions',MAX_WEIGHT:'Max',TOLW:'Max',TARE_VAR:'Max',MAX_VOLUME:'Max',TOLV:'Max',CLOSED_PACKAGE:'Max',MAX_CAPA:'Max',MAX_LENGTH:'Max',MAX_WIDTH:'Max',MAX_HEIGHT:'Max',UNIT_MAX_LWH:'Max',SERNR:'Serial',CWQUAN:'Serial',CWUNIT:'Serial',CWEXACT:'Serial',LOGPOS:'Serial',UII:'Serial',AMOUNT_LC:'Other',DUMMY_ISU:'Other',ZEUGN:'Other'};
+
+  const GRP_STYLE={
+    Position:   {bg:'#1e40af',fc:'#bfdbfe'},Material:{bg:'#065f46',fc:'#a7f3d0'},HU:{bg:'#92400e',fc:'#fde68a'},
+    Weight:     {bg:'#166534',fc:'#bbf7d0'},Volume:  {bg:'#164e63',fc:'#a5f3fc'},Capacity:{bg:'#4c1d95',fc:'#ddd6fe'},
+    Dimensions: {bg:'#701a75',fc:'#f5d0fe'},Max:     {bg:'#7c2d12',fc:'#fed7aa'},Serial:  {bg:'#881337',fc:'#fecdd3'},Other:{bg:'#374151',fc:'#e5e7eb'},
+  };
+  const COL_BG={Position:'#eff6ff',Material:'#ecfdf5',HU:'#fffbeb',Weight:'#f0fdf4',Volume:'#ecfeff',Capacity:'#f5f3ff',Dimensions:'#fdf4ff',Max:'#fff7ed',Serial:'#fff1f2',Other:'#f9fafb'};
+  const COL_FC={Position:'#1d4ed8',Material:'#047857',HU:'#b45309',Weight:'#166534',Volume:'#0e7490',Capacity:'#6d28d9',Dimensions:'#86198f',Max:'#9a3412',Serial:'#9f1239',Other:'#374151'};
+
+  const spans=[];let lastG=null,spanN=0;
+  ISU_COLS.forEach(c=>{const g=GRP[c]||'Other';if(g===lastG){spanN++;}else{if(lastG)spans.push({g:lastG,n:spanN});lastG=g;spanN=1;}});
+  if(lastG)spans.push({g:lastG,n:spanN});
+
+  const ptCnt={};out.forEach(r=>{ptCnt[r._pt]=(ptCnt[r._pt]||0)+1;});
+  const legend=Object.entries(ptCnt).map(([p,c])=>`
+    <div style="display:inline-flex;align-items:center;gap:6px;font-size:11px">
+      <span class="ptb ptb-${p}">${PT[p]?.short||'PT'+p}</span>
+      <span style="color:var(--ink3)">${PT[p]?.label||''}</span>
+      <span style="font-family:var(--mono);font-weight:500;color:var(--ink)">${c}</span>
+    </div>`).join('');
+
+  const grpRow=spans.map(({g,n})=>{const s=GRP_STYLE[g]||{bg:'#374151',fc:'#e5e7eb'};return `<th colspan="${n}" style="background:${s.bg};color:${s.fc}">${g}</th>`;}).join('');
+  const colRow=ISU_COLS.map(c=>{const g=GRP[c]||'Other';return `<th style="background:${COL_BG[g]||'#f9fafb'};color:${COL_FC[g]||'#374151'}">${c}</th>`;}).join('');
+
+  let lastGrp2='';
+  const trs=out.map((row,i)=>{
+    const isSep=row._grp!==lastGrp2&&i>0;lastGrp2=row._grp;const pt=row._pt;
+    const cells=ISU_COLS.map((c,ci)=>{const val=row[ci]!==undefined?row[ci]:'';if(ci===0)return `<td style="text-align:center;padding:2px 4px"><span class="ptb ptb-${val}" style="font-size:9px">PT${val}</span></td>`;const bold=c==='ROW'||c==='REFROW'||c==='HUIDENT';return `<td style="${bold&&val?'font-weight:600;':''}">${val||''}</td>`;}).join('');
+    return `<tr class="pt-${pt}${isSep?' grp-sep':''}">${cells}</tr>`;
+  }).join('');
+
+  tab.innerHTML=`
+    <div class="filter-bar">
+      <span style="font-size:12px;font-weight:500;color:var(--ink2)">${out.length} output rows &nbsp;·&nbsp; ${Object.keys(topGroups).length} HU groups &nbsp;·&nbsp; ${ISU_COLS.length} columns</span>
+      <div style="margin-left:auto"><button class="btn btn-primary btn-sm" onclick="doExport()">↓ Download CSV</button></div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px 18px;padding:10px 16px;background:var(--surface);border:1px solid var(--rule);border-radius:var(--rs);margin-bottom:12px">${legend}</div>
+    <div class="card" style="overflow:hidden">
+      <div class="prev-wrap">
+        <table class="prev-tbl">
+          <thead><tr>${grpRow}</tr><tr>${colRow}</tr></thead>
+          <tbody>${trs}</tbody>
+        </table>
+      </div>
+    </div>
+    <div style="margin-top:8px;font-size:11px;color:var(--ink4)">Coloured left border marks group boundary &nbsp;·&nbsp; Empty cells will be blank in the CSV export</div>`;
+}
+
+/* ═══ EXPORT TAB ═══ */
+function renderExport(){
+  const tab=document.getElementById('tab-export'),out=buildOutput();
+  const ptCnt={};out.forEach(r=>{ptCnt[r._pt]=(ptCnt[r._pt]||0)+1;});
+  const checks=[
+    {ok:Object.keys(topGroups).length>0,label:'HU groups detected',detail:Object.keys(topGroups).length+' groups',fix:'Upload a source file with HUIDENT values'},
+    {ok:out.length>0,label:'Output rows generated',detail:out.length+' rows',fix:'Check that source rows are properly structured'},
+    {ok:(ptCnt[1]||0)>0,label:'PT1 (Highest-Level HU) rows present',detail:(ptCnt[1]||0)+' rows',fix:'Ensure at least one row has HUIDENT = TOPHUIDENT'},
+    {ok:(ptCnt[4]||0)>0,label:'PT4 (Material) rows present',detail:(ptCnt[4]||0)+' rows',fix:'Ensure at least one source row has MATNR filled'},
+    {ok:out.every(r=>r[0]>0),label:'All rows have POSTYPE',detail:'Values 1–6 verified',fix:''},
+    {ok:out.every((r,i)=>r[UNIQUE_ISU_MAP['ROW']]===String(i+1)),label:'ROW numbers are sequential',detail:'1 → '+out.length,fix:''},
+  ];
+  const allOk=checks.every(c=>c.ok);
+
+  const pfHtml=checks.map(c=>`<div class="pf-row">
+    <div class="pf-ico ${c.ok?'pf-ok':'pf-warn'}">${c.ok?'✓':'!'}</div>
+    <span style="font-weight:500;color:var(--ink)">${c.label}</span>
+    <span style="margin-left:auto;font-family:var(--mono);font-size:10px;color:${c.ok?'var(--ink3)':'var(--rose)'}">${c.ok?c.detail:c.fix||c.detail}</span>
+  </div>`).join('');
+
+  const breakdown=[1,2,3,4,5,6].filter(p=>ptCnt[p]>0).map(p=>`
+    <div style="display:flex;align-items:center;gap:12px;padding:9px 18px;border-bottom:1px solid var(--rule)">
+      <span class="ptb ptb-${p}"><span class="pt-dot" style="background:${PT[p].dot}"></span>${PT[p].short}</span>
+      <span style="font-size:12px;color:var(--ink2)">${PT[p].label}</span>
+      <span style="margin-left:auto;font-family:var(--mono);font-weight:500;color:var(--ink)">${ptCnt[p]}</span>
+    </div>`).join('');
+
+  tab.innerHTML=`
+    <div class="two" style="align-items:start">
+      <div class="stack">
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Pre-Export Checklist</span>
+            <span class="badge ${allOk?'b-ok':'b-req'}">${allOk?'✓ Ready to export':'Action needed'}</span>
+          </div>
+          ${pfHtml}
+          ${!allOk?`<div style="padding:12px 18px;border-top:1px solid var(--rule);background:var(--rose-l)"><span style="font-size:11px;color:var(--rose)">Resolve the items above before uploading to SAP.</span></div>`:''}
+        </div>
+        <div class="card">
+          <div class="card-head"><span class="card-title">Output by POSTYPE</span></div>
+          ${breakdown}
+          <div style="padding:11px 18px;border-top:2px solid var(--accent);display:flex;justify-content:space-between;align-items:center">
+            <span style="font-size:12px;font-weight:600;color:var(--ink)">Total</span>
+            <span style="font-family:var(--mono);font-size:22px;font-weight:400;color:var(--accent)">${out.length}</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span class="card-title">All 64 ISU Columns</span></div>
+          <div class="card-body"><div class="chip-group">${ISU_COLS.map(c=>`<span class="tag tag-sap">${c}</span>`).join('')}</div></div>
+        </div>
+      </div>
+      <div class="stack">
+        <div class="card">
+          <div class="card-head"><span class="card-title">Download</span></div>
+          <div class="card-body" style="display:flex;flex-direction:column;gap:10px">
+            <div class="exp-box exp-grn" onclick="doExport()">
+              <div style="font-size:28px;margin-bottom:10px">📥</div>
+              <div style="font-size:13px;font-weight:600;color:var(--emerald);margin-bottom:4px">SAP ISU Export</div>
+              <div style="font-size:11px;color:var(--ink3);line-height:1.6">Full 64-column ISU Template 1.16<br>Ready for <code style="font-family:var(--mono)">/SCWM/ISLST</code></div>
+              <div style="margin-top:14px">
+                <button class="btn btn-sm" style="pointer-events:none;border-color:var(--emerald-b);color:var(--emerald)">↓ ISU_INITIAL_STOCK.csv</button>
+              </div>
+            </div>
+            <div class="exp-box exp-sap" onclick="doExportSource()">
+              <div style="font-size:28px;margin-bottom:10px">📤</div>
+              <div style="font-size:13px;font-weight:600;color:var(--sky);margin-bottom:4px">Source Data</div>
+              <div style="font-size:11px;color:var(--ink3);line-height:1.6">Re-export your source input<br>for archiving or sharing</div>
+              <div style="margin-top:14px">
+                <button class="btn btn-sm" style="pointer-events:none;border-color:var(--sky-b);color:var(--sky)">↓ source_data.csv</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span class="card-title">SAP Upload Steps</span></div>
+          <div class="card-body">
+            <ol style="list-style:none;display:flex;flex-direction:column;gap:10px">
+              ${[
+                ['Open <code style="font-family:var(--mono)">/SCWM/ISLST</code> in SAP EWM','var(--accent)'],
+                ['Select the downloaded CSV as input','var(--accent)'],
+                ['Verify POSTYPE structure matches warehouse config','var(--accent)'],
+                ['<strong>Run in Simulation mode first</strong> — validate all rows','var(--amber)'],
+                ['Post initial stock once simulation is error-free','var(--emerald)'],
+              ].map(([text,col],i)=>`<li style="display:flex;align-items:flex-start;gap:10px;font-size:12px;color:var(--ink2)">
+                <span style="background:${col};color:${i===4?'white':'white'};width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0;margin-top:1px">${i+1}</span>
+                <span style="line-height:1.5">${text}</span>
+              </li>`).join('')}
+            </ol>
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   EXPORT FUNCTIONS
+═══════════════════════════════════════════════════════════ */
+function doExport(){
+  const out=buildOutput();
+  if(!out.length){showToast('No data — load a source file first','warn');return;}
+  const hdr=ISU_COLS.join(',');
+  const body=out.map(row=>ISU_COLS.map((c,i)=>{const v=String(row[i]||'');return v.includes(',')||v.includes('"')?'"'+v.replace(/"/g,'""')+'"':v;}).join(',')).join('\n');
+  const ds=new Date().toISOString().slice(0,10).replace(/-/g,'');
+  dl(`ISU_INITIAL_STOCK_${ds}.csv`,hdr+'\n'+body,'text/csv');
+  showToast('Downloaded '+out.length+' rows · 64 columns','ok');
+}
+function doExportSource(){
+  if(!sourceData.length){showToast('No source data loaded','warn');return;}
+  const hdr=sourceHeaders.join(',');
+  const body=sourceData.map(r=>sourceHeaders.map(k=>{const v=String(r[k]||'');return v.includes(',')?'"'+v+'"':v;}).join(',')).join('\n');
+  dl('source_data.csv',hdr+'\n'+body,'text/csv');
+  showToast('Source data downloaded','ok');
+}
+function dl(name,content,mime){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type:mime}));a.download=name;a.click();}
+
+/* ═══════════════════════════════════════════════════════════
+   TEMPLATE DOWNLOADS
+═══════════════════════════════════════════════════════════ */
+function downloadTemplate(type){
+  const hdr='LGPLA,PMAT,EXTNO,HUIDENT,PMAT2,HUIDENT2,NO_OF_CASES,PARHUIDENT,TOPHUIDENT,MATNR,BATCH,QUAN,UNIT,CAT,GR_DATE,GR_TIME,VFDAT,SERNR,UII,OWNER,OWNER_ROLE,ENTITELED,ENTITLED_ROLE,HUTYP,G_WEIGHT,N_WEIGHT,UNIT_GW,T_WEIGHT,UNIT_TW,G_VOLUME,N_VOLUME,UNIT_GV,LENGTH,WIDTH,HEIGHT,UNIT_LWH,STOCK_DOCCAT,STOCK_DOCNO,STOCK_ITMNO,STOCK_USAGE,COO';
+  let rows='';
+  if(type==='flat')rows=['01-001-A,ZPALLET,X,PAL0001,,,MAT001,BATCH01,10,EA,F2,20260101,080000,20280101,SN001|SN002,,OWNER1,BP,OWNER1,BP,I3,5,4.5,KG,0.5,KG,,,,,,,,,,,,,IE'].join('\n');
+  else if(type==='nested')rows=['01-001-A,ZPALLET,X,PAL0001,,,,,,,,,20260101,,,,,,,,,5,4.5,KG,0.5,KG,,,,,,,,,,,,,','01-001-A,RCASE,X,CASE001,,,,,,,,,20260101,,,,,,,,,2,1.8,KG,0.2,KG,,,,,,,,,,,,,','01-001-A,RCASE,X,CASE001,,,MAT001,BATCH01,5,EA,F2,20260101,080000,20280101,SN001|SN002,,OWNER1,BP,OWNER1,BP,,1,0.9,KG,0.1,KG,,,,,,,,,,,,,IE'].join('\n');
+  else rows=['01-001-A,ZPALLET,X,PAL0001,,,,,,,,,20260101,,,,,,,,,10,9,KG,1,KG,,,,,,,,,,,,,','01-001-A,RCASE,X,CASE001,,,,,,,,,20260101,,,,,,,,,3,2.7,KG,0.3,KG,,,,,,,,,,,,,','01-001-A,RCARTON,X,CARTON001,,,,,,,,,20260101,,,,,,,,,1,0.9,KG,0.1,KG,,,,,,,,,,,,,','01-001-A,RBOX,X,BOX001,,,MAT001,BATCH01,5,EA,F2,20260101,080000,20280101,SN001|SN002|SN003,,OWNER1,BP,OWNER1,BP,,0.5,0.4,KG,0.1,KG,,,,,,,,,,,,,IE'].join('\n');
+  const label=type==='flat'?'Flat':type==='nested'?'Nested':'Deep';
+  dl(`ISU_Source_Template_${label}.csv`,hdr+'\n'+rows,'text/csv');
+  showToast(label+' template downloaded','ok');
+}
+
+/* ═══════════════════════════════════════════════════════════
+   TAB SWITCHING
+═══════════════════════════════════════════════════════════ */
+function switchTab(name,_btn){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tab-'+name)?.classList.add('active');
+  const idx={overview:1,data:2,preview:3,export:4},n=idx[name]||1;
+  for(let i=1;i<=4;i++){
+    const si=document.getElementById('si-'+i);
+    if(!si)continue;
+    if(i===n&&!si.classList.contains('done')){si.classList.remove('done');si.classList.add('active');}
+    else if(i!==n){si.classList.remove('active');}
+  }
+  if(name==='overview'){renderOverviewStats();renderMapStatus();}
+  if(name==='data')renderData();
+  if(name==='preview')renderPreview();
+  if(name==='export')renderExport();
+  updatePills();
+}
+
+function markStep(n,cls){
+  const si=document.getElementById('si-'+n),sc=document.getElementById('sc-'+(n-1));
+  if(!si)return;
+  si.className='si'+(cls?' '+cls:'');
+  if(sc)sc.className='sc'+(cls==='done'?' done':'');
+}
+
+/* ═══════════════════════════════════════════════════════════
+   DRAG & DROP
+═══════════════════════════════════════════════════════════ */
+function dzOver(e,id){e.preventDefault();document.getElementById(id)?.classList.add('over');}
+function dzLeave(id){document.getElementById(id)?.classList.remove('over');}
+function dzDrop(e,id){e.preventDefault();dzLeave(id);const f=e.dataTransfer?.files[0];if(f)handleFile(f);}
+
+/* ═══════════════════════════════════════════════════════════
+   HELPERS
+═══════════════════════════════════════════════════════════ */
+function T(id,v){const el=document.getElementById(id);if(el)el.textContent=v;}
+function W(id,v){const el=document.getElementById(id);if(el)el.style.width=v;}
+function pct(n,d){return Math.round(n/d*100)+'%';}
+
+/* ═══════════════════════════════════════════════════════════
+   TOAST  — duration scales with message length
+═══════════════════════════════════════════════════════════ */
+function showToast(msg,type='ok'){
+  const ic={ok:'✓',err:'✗',info:'ℹ',warn:'⚠'};
+  const t=document.createElement('div');
+  t.className=`toast t-${type}`;
+  t.innerHTML=`<div class="t-ico">${ic[type]||'✓'}</div><div class="toast-msg">${msg}</div>`;
+  document.getElementById('toast-wrap').appendChild(t);
+  const dur=Math.max(2500, Math.min(msg.length*60, 5000));
+  setTimeout(()=>{t.style.opacity='0';t.style.transition='opacity .3s';setTimeout(()=>t.remove(),300);},dur);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   KEYBOARD SHORTCUTS
+═══════════════════════════════════════════════════════════ */
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey){
+    if(e.key==='e'){e.preventDefault();doExport();}
+    if(e.key==='1')switchTab('overview',null);
+    if(e.key==='2')switchTab('data',null);
+    if(e.key==='3')switchTab('preview',null);
+    if(e.key==='4')switchTab('export',null);
+  }
+});
+
+/* ═══════════════════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded',()=>{
+  renderOverviewStats();
+  renderMapStatus();
+  setTimeout(()=>{if(!sourceData.length)loadPreloaded();},200);
+});
+</script>
+</body>
+</html>
